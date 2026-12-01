@@ -1,6 +1,6 @@
 ---
 name: amlnn-playground
-description: Run and troubleshoot AMLNN Model Playground on Debian Amlogic boards or a PC through nnserver2. Use for 板端环境配置、连板推理、MobileNetV2 分类、Qwen3 运行; not for model conversion.
+description: Set up and troubleshoot AMLNN Model Playground on Debian Amlogic boards or PCs connected through nnserver2. Use for board environment setup, PC-to-board inference, MobileNetV2 classification, and Qwen3 demos. Excludes model conversion.
 ---
 
 # AMLNN Playground
