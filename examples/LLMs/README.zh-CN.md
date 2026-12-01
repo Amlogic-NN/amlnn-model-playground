@@ -18,17 +18,16 @@
 
 模型转换文档用于制作自己的 `.adla` 文件。**本示例已有编译好的模型，可以跳过转换。** SDK 仓库当前的 Qwen 转换示例尚未提供完整的转换流程。
 
-在**主机**上的 `amlnn-model-playground` 仓库根目录运行以下命令。把 SDK 放在本仓库旁边，再下载模型：
+在联网主机或板卡上的 `amlnn-model-playground` 仓库根目录运行以下命令，直接下载已编译的模型。Python 推理无需克隆 Toolkit：
 
 ```bash
-git clone https://github.com/Amlogic-NN/amlnn-toolkit.git ../amlnn-toolkit
 mkdir -p examples/LLMs/model
 curl -fL -o examples/LLMs/model/Qwen3-0.6B-Q4AM_PB32.adla \
   https://huggingface.co/Amlogic-NN/amlnn-adla-models/resolve/main/LLM/A311Y3/Qwen3-0.6B-Q4AM_PB32.adla
 ls -lh examples/LLMs/model/Qwen3-0.6B-Q4AM_PB32.adla
 ```
 
-如果 `../amlnn-toolkit` 已存在，请跳过 `git clone`。命令中的 `/resolve/` 地址下载实际模型文件；`/blob/` 地址打开的是网页。实测模型文件大小为 576,628,328 字节。
+C++ 编译需要匹配的 LLMSDK 头文件和动态库，按下文单独准备。命令中的 `/resolve/` 地址下载实际模型文件；`/blob/` 地址打开的是网页。实测模型文件大小为 576,628,328 字节。
 
 ## 运行前检查设备
 
@@ -76,29 +75,22 @@ g++ -std=c++17 -O2 -I"$LLMSDK_INCLUDE_DIR" main.cpp \
 
 ## 在 Linux 板卡上运行 Python
 
-提供的 wheel 要求 **aarch64 上的 Python 3.10**。在主机上把脚本、模型和 wheel 传到板卡（同样替换 `BOARD_IP`）：
+提供的 wheel 要求 **aarch64 上的 Python 3.10**。如果模型在联网主机下载，先传到 Debian 板卡（将 `BOARD_IP` 换成实际 IP）：
 
 ```bash
-BOARD_IP=192.0.2.1  # 改成你的板卡 IP
-ssh root@"$BOARD_IP" 'mkdir -p /tmp/llm-demo'
-scp examples/LLMs/py/simple_chat.py root@"$BOARD_IP":/tmp/llm-demo/
-scp examples/LLMs/model/Qwen3-0.6B-Q4AM_PB32.adla root@"$BOARD_IP":/tmp/llm-demo/
-scp ../amlnn-toolkit/amlnn_toolkit_lite/amlllm_edge_toolkit_lite/whl/aarch64/amlllm_edge_toolkit_lite-1.2.0-cp310-cp310-linux_aarch64.whl root@"$BOARD_IP":/tmp/llm-demo/
-ssh root@"$BOARD_IP"
+scp examples/LLMs/model/Qwen3-0.6B-Q4AM_PB32.adla root@BOARD_IP:/tmp/
 ```
 
-如果板卡尚未安装 `uv`，请先按[官方安装指南](https://docs.astral.sh/uv/getting-started/installation/)安装。然后创建可重复使用的 Python 3.10 环境，安装 wheel 并启动对话：
+在**板卡仓库根目录**运行以下命令。安装脚本会下载 LLM lite wheel 并创建独立的 Python 3.10 虚拟环境；无需克隆 Toolkit。稀疏检出的仓库先加入 `examples/LLMs/py`；完整检出的仓库跳过第一行。
 
 ```bash
-uv python install 3.10
-uv venv --python 3.10 /root/.venvs/amlllm-310
-uv pip install --python /root/.venvs/amlllm-310/bin/python \
-  /tmp/llm-demo/amlllm_edge_toolkit_lite-1.2.0-cp310-cp310-linux_aarch64.whl
-/root/.venvs/amlllm-310/bin/python /tmp/llm-demo/simple_chat.py \
-  --model /tmp/llm-demo/Qwen3-0.6B-Q4AM_PB32.adla
+git sparse-checkout add examples/LLMs/py
+python3 tools/install-wheel.py llm --venv .amlnn/venvs/llm
+.amlnn/venvs/llm/bin/python examples/LLMs/py/simple_chat.py \
+  --model /tmp/Qwen3-0.6B-Q4AM_PB32.adla
 ```
 
-在 Python 3.10.22 的实测中，示例不传 `--model-type`，连续回答三个问题并正常退出。下方日志保留了每轮结果。在对话提示符下输入 `new_talk` 可清空会话，输入 `exit` 可退出；`break` 在两次提示词之间处理。运行 `/root/.venvs/amlllm-310/bin/python /tmp/llm-demo/simple_chat.py --help` 可查看采样参数。
+在 Python 3.10.22 的实测中，示例不传 `--model-type`，连续回答三个问题并正常退出。下方日志保留了每轮结果。在对话提示符下输入 `new_talk` 可清空会话，输入 `exit` 可退出；`break` 在两次提示词之间处理。运行 `.amlnn/venvs/llm/bin/python examples/LLMs/py/simple_chat.py --help` 可查看采样参数。
 
 ## 在 Android 上运行 C++
 

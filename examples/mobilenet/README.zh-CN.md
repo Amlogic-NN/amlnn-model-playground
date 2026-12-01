@@ -10,6 +10,35 @@
 4. 使用 ADLA 模型运行 C++（Linux/Android）示例。
 5. 查看分类结果。
 
+## 快速体验：PC 连 A311Y3 板卡分类
+
+仓库现已随附 `model/mobilenetv2_int8.adla`（约 3.8 MiB）、1001 类标签和猫/狗测试图片。PC 只需安装客户端和 Pillow；不需要在 PC 安装 aarch64 wheel，也不需要检出大型 OpenCV 目录。板卡运行 nnserver2，PC 在仓库根目录执行：
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install amlnn-link Pillow
+python tools/amlnn.py link classify --transport socket --host BOARD_IP
+```
+
+Windows PowerShell 可用 `py -3.11 -m venv .venv` 创建环境，再调用 `.\.venv\Scripts\python.exe` 安装和运行。换图片时加 `--input /path/to/image.jpg`。脚本按模型元数据将 RGB 图片量化成 `int8`，通过 nnserver2 推理，反量化输出并显示 Top-5 类别。首次运行若板端没有同名模型，amlnn-link 会上传并加载；已有同名、不同大小的文件则拒绝覆盖。在实测 A311Y3 Debian 板卡上，猫图 Top-1 为 `tabby`，狗图 Top-1 为 `Shih-Tzu`。
+
+此 ADLA 从实测板卡的 `/var/lib/nnserver/mobilenetv2_int8.adla` 取得，SHA-256 为 `45f17ece64b57b6592e6934a6df272d73503087ee41dccb66d5add037c7f0c7a`。这份板端预置文件的原始编译记录和再分发条款尚未找到；公开推送模型文件前需由模型负责人确认。1001 类标签根据 [TensorFlow ImageNet class index](https://storage.googleapis.com/download.tensorflow.org/data/imagenet_class_index.json) 生成，索引 0 为背景类。
+
+## Debian 板端本地分类
+
+在 A311Y3 Debian aarch64 板卡的仓库根目录运行；模型、标签和猫图都在本仓库，转换流程可跳过：
+
+```bash
+python3 tools/install-wheel.py vision --with-image
+.venv/bin/python tools/amlnn.py run \
+  --model examples/mobilenet/model/mobilenetv2_int8.adla \
+  --image examples/mobilenet/input/cat_224x224.jpg \
+  --output /tmp/mobilenetv2-cat.npz
+```
+
+实测输出 Top-1 为 `tabby`，输出张量为 `(1, 1, 1, 1001)` 的 `float32`。仅检查运行时可用时可将 `--image` 改为 `--smoke`；该输入不能验证分类准确性。完整步骤见[入门指南](../../docs/get-started.zh-CN.md#在-debian-板卡上直接分类)。
+
 ## 目录结构
 
 ```bash
@@ -26,7 +55,7 @@ examples/mobilenet/
 
 MobileNetV2 架构与预训练权重最初来自 [PyTorch/Torchvision](https://pytorch.org/vision/stable/models.html)，其采用宽松的 **BSD 3-Clause License** 许可。
 
-允许再分发此编译后的 `.onnx` 二进制文件，且完全符合原始 BSD 3-Clause 许可条款。下载本模型用于进一步商业使用或再分发的用户应保留此署名。
+再分发 ONNX 模型时，应保留 BSD 3-Clause 署名。仓库随附的板端 `.adla` 文件有独立的编译来源，公开发布前仍需模型负责人确认。
 
 随附的 `labels.txt` 文件包含源自 WordNet 的 1,000 个标准 ImageNet 类别名称，此处提供仅为方便使用。
 

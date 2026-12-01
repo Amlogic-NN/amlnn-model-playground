@@ -8,6 +8,12 @@
 
 ## Introduction
 
+**New here?** Follow the [portal → SDK → first model guide](docs/get-started.md) to choose a chip, OS, and interface.
+
+**Need a smaller checkout?** The [partial clone guide](docs/get-started.md#2-get-a-small-checkout) skips the bundled OpenCV files until needed.
+
+**Debian board wheel setup:** Run python3 tools/install-wheel.py vision --with-image to download the wheel into a Python 3.10 virtual environment; see the [guide](docs/get-started.md#3-debian-board-install-the-python-environment).
+
 **amlnn-model-playground** has been developed using the [amlnn-toolkit](https://github.com/Amlogic-NN/amlnn-toolkit/tree/main/amlnn_toolkit). By completing the **model conversion** and **deployment** steps, we have created a ready-to-go **model zoo** for commonly used models. The demo package provides complete model conversion scripts, as well as a complete workflow for **Python API** and **C API** to run the converted model.
 
 **Objective:** To help users get started and deploy models on the Amlogic NPU platform. The rich algorithm library in the model zoo can help guide developers through testing, benchmarking, proof of concept, and deployment of edge AI products.

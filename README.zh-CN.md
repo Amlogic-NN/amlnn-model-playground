@@ -8,6 +8,16 @@
 
 ## 简介
 
+**第一次使用？** 从 [门户 → SDK → 第一个模型](docs/get-started.zh-CN.md) 开始；统一环境配置命令为 python tools/amlnn.py（配置、环境检查、安装和推理）。
+
+**Agent 自动配置与运行：** [amlnn-playground Skill](.agents/skills/amlnn-playground/SKILL.md) 指导 Codex 选择 Debian 板端、PC 连板或 LLM 路径；[调用示例](docs/get-started.zh-CN.md#给-agent-的调用方式)。
+
+**PC 连板看最终类别：** [MobileNetV2 一条命令分类](docs/get-started.zh-CN.md#pc-侧虚拟环境与连板分类)（模型和标签随本次变更提供，使用 Pillow，无需 OpenCV）。
+
+**仓库较大？** [轻量克隆指南](docs/get-started.zh-CN.md#3-轻量获取代码和-sdk) 默认跳过约 1.66 GiB 的预编译 OpenCV。
+
+**Debian 板端安装：** python3 tools/install-wheel.py vision --with-image（自动下载 wheel、创建虚拟环境并安装图片 demo 依赖；[详情](docs/get-started.zh-CN.md#debian-板端一条命令下载并安装-wheel)）。
+
 **amlnn-model-playground** 基于 [amlnn-toolkit](https://github.com/Amlogic-NN/amlnn-toolkit/tree/main/amlnn_toolkit) 开发。通过完成**模型转换**与**部署**步骤，我们为常用模型打造了开箱即用的**模型库**。示例包提供了完整的模型转换脚本，以及使用 **Python API** 和 **C API** 运行转换后模型的完整流程。
 
 **目标：** 帮助用户快速上手并在 Amlogic NPU 平台上部署模型。模型库中丰富的算法库可指导开发者完成边缘 AI 产品的测试、基准测试、概念验证和部署。

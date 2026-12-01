@@ -10,6 +10,35 @@ This example runs Mobilenet with AMLNN. The full flow is:
 4. Run the C++ (Linux/Android) demo with the ADLA model.
 5. Check Classification results.
 
+## Quick PC-to-board classification demo (A311Y3)
+
+This repository now includes `model/mobilenetv2_int8.adla` (about 3.8 MiB), 1001 labels, and sample images. Run nnserver2 on the board, then on the PC from the repository root:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install amlnn-link Pillow
+python tools/amlnn.py link classify --transport socket --host BOARD_IP
+```
+
+On Windows PowerShell, create the environment with `py -3.11 -m venv .venv` and use `.\.venv\Scripts\python.exe` for installation and execution. Pass `--input /path/to/image.jpg` to classify another image. The script converts RGB pixels to the model's quantized `int8` input, runs inference through nnserver2, and prints the top five labels. It uploads the model if the board does not have it; a same-name file with a different size is never overwritten. On the tested A311Y3 Debian board, the cat image's top class was `tabby` and the dog image's was `Shih-Tzu`.
+
+The included ADLA was copied from `/var/lib/nnserver/mobilenetv2_int8.adla` on the tested board (SHA-256 `45f17ece64b57b6592e6934a6df272d73503087ee41dccb66d5add037c7f0c7a`). Its original build record and redistribution terms have not been located; the model owner should confirm them before public publication. The 1001-label list was generated from the [TensorFlow ImageNet class index](https://storage.googleapis.com/download.tensorflow.org/data/imagenet_class_index.json), with background at index zero.
+
+## Local classification on a Debian board
+
+On an A311Y3 Debian aarch64 board, run from the repository root. The model, labels, and cat image are included with this change:
+
+```bash
+python3 tools/install-wheel.py vision --with-image
+.venv/bin/python tools/amlnn.py run \
+  --model examples/mobilenet/model/mobilenetv2_int8.adla \
+  --image examples/mobilenet/input/cat_224x224.jpg \
+  --output /tmp/mobilenetv2-cat.npz
+```
+
+On the tested board, the top class was `tabby`; the output tensor had shape `(1, 1, 1, 1001)` and dtype `float32`. Use `--smoke` only to check model execution; it does not verify classification accuracy.
+
 ## Directory Layout
 
 ```bash
@@ -26,7 +55,7 @@ This example code is licensed under the Apache License 2.0. See the repository r
 
 The MobileNetV2 architecture and pre-trained weights were originally sourced from [PyTorch/Torchvision](https://pytorch.org/vision/stable/models.html), which is licensed under the permissive **BSD 3-Clause License**.
 
-Redistribution of this compiled `.onnx` binary is permitted and in full compliance with the original BSD 3-Clause license terms. Users downloading this model for further commercial use or redistribution should maintain this attribution.
+When redistributing the ONNX model, retain the BSD 3-Clause attribution. The included board-derived `.adla` file has a separate build history that still needs confirmation from the model owner before public publication.
 
 The included `labels.txt` file contains the standard 1,000 ImageNet category names derived from WordNet, provided here for convenience.
 
