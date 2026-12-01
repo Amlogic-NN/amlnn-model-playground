@@ -98,7 +98,7 @@ int main(int argc, char **argv)
         return -1;
     }
 
-    LLMContext context;
+    LLMContext context = nullptr;
     AML_LLMInitConfig init_config;
     memset(&init_config, 0, sizeof(AML_LLMInitConfig));
     init_config.model_path = (const char *)argv[1];
@@ -108,7 +108,11 @@ int main(int argc, char **argv)
     init_config.temperature = 1.0f;
     init_config.repeat_penalty = 1.1f;
 
-    aml_llm_init(&context, &init_config, callback);
+    if (aml_llm_init(&context, &init_config, callback) != AML_LLM_Status_Success)
+    {
+        fprintf(stderr, "Failed to initialize LLM model: %s\n", argv[1]);
+        return 1;
+    }
 
     AML_LLMInput input;
     memset(&input, 0, sizeof(AML_LLMInput));

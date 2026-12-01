@@ -17,8 +17,8 @@
 if(NOT AMLNN_HOME)
     if(DEFINED ENV{AMLNN_HOME} AND NOT "$ENV{AMLNN_HOME}" STREQUAL "")
         set(AMLNN_HOME "$ENV{AMLNN_HOME}")
-    elseif(EXISTS "${CMAKE_SOURCE_DIR}/../../../../../amlnn-toolkit/llm_runtime")
-        set(AMLNN_HOME "${CMAKE_SOURCE_DIR}/../../../../../amlnn-toolkit")
+    elseif(EXISTS "${CMAKE_SOURCE_DIR}/../../../../amlnn-toolkit/amlnn_runtime/llm_runtime")
+        set(AMLNN_HOME "${CMAKE_SOURCE_DIR}/../../../../amlnn-toolkit/amlnn_runtime")
     endif()
 endif()
 

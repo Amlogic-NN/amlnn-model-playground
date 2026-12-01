@@ -1,229 +1,183 @@
-**EN** | [CN](README.zh-CN.md)
+**EN** | [中文](README.zh-CN.md)
 
-# LLM Examples
+# Run the Qwen3 LLM demo on A311Y3
 
-Run LLM inference on Amlogic devices using the LLMSDK C++ runtime or the optional Python toolkit.
+This guide runs `Qwen3-0.6B-Q4AM_PB32.adla` on an A311Y3 device. First prepare the model and SDK, then jump to the section for your setup: C++ on Linux, Python on Linux, or C++ on Android. The Linux examples were tested on an A311Y3 Debian aarch64 board; Android build and deployment commands are included for the same model.
 
+## Prepare the model and SDK
 
-## Models and SDKs
+You need this repository, the matching LLMSDK, and an ADLA model built for **your device's SoC**. This page uses A311Y3 throughout. A `.gguf` file cannot replace the `.adla` file in these demos.
 
-| Resource | Description |
+| File or reference | Link |
 | :--- | :--- |
-| [ADLA Hub](https://huggingface.co/Amlogic-NN/amlnn-adla-models) | Pre-quantized ADLA models |
-| [LLMSDK](https://github.com/Amlogic-NN/amlnn-toolkit/tree/main/amlnn_runtime/llm_runtime) | C++ runtime libraries and headers |
-| [amlllm_edge_toolkit_lite](https://github.com/Amlogic-NN/amlnn-toolkit/tree/main/amlnn_toolkit_lite/amlllm_edge_toolkit_lite) | Optional Python inference toolkit |
+| Ready-to-run Qwen3 0.6B model for A311Y3 | [Model download page](https://huggingface.co/Amlogic-NN/amlnn-adla-models/blob/main/LLM/A311Y3/Qwen3-0.6B-Q4AM_PB32.adla) |
+| C++ headers and `libllmsdk.so` | [LLMSDK](https://github.com/Amlogic-NN/amlnn-toolkit/tree/main/amlnn_runtime/llm_runtime/llmsdk) |
+| Python 3.10 aarch64 wheel | [Python wheel directory](https://github.com/Amlogic-NN/amlnn-toolkit/tree/main/amlnn_toolkit_lite/amlllm_edge_toolkit_lite/whl/aarch64) |
+| Converting your own model to ADLA | [amlnn_toolkit conversion reference](https://github.com/Amlogic-NN/amlnn-toolkit/blob/main/amlnn_toolkit/readme.md) |
+| Android NDK and other compiler setup | [Platform compile guide](../../docs/Platform_compile_guide.md) |
 
-Download an ADLA model for your target device and its matching tokenizer resources before running the examples.
+The conversion reference is for creating your own `.adla` model. **You can skip conversion for this demo** because the model above is already compiled. The current Qwen conversion example in the toolkit does not provide a complete conversion recipe.
 
-## Workspace Setup
-
-This guide assumes the following directory layout:
-
-```text
-workspace/
-├── amlnn-model-playground/
-│   └── examples/LLMs/
-│       ├── cpp/
-│       └── py/
-└── amlnn-toolkit/
-```
-
-From the root of your existing `amlnn-model-playground` checkout, clone the SDK repository into the parent directory:
+On your **host computer**, start in the `amlnn-model-playground` repository root. Put the SDK beside this repository, then download the model:
 
 ```bash
 git clone https://github.com/Amlogic-NN/amlnn-toolkit.git ../amlnn-toolkit
+mkdir -p examples/LLMs/model
+curl -fL -o examples/LLMs/model/Qwen3-0.6B-Q4AM_PB32.adla \
+  https://huggingface.co/Amlogic-NN/amlnn-adla-models/resolve/main/LLM/A311Y3/Qwen3-0.6B-Q4AM_PB32.adla
+ls -lh examples/LLMs/model/Qwen3-0.6B-Q4AM_PB32.adla
 ```
 
-Skip this step if the SDK repository is already present.
+If `../amlnn-toolkit` already exists, skip the `git clone` line. Use the `/resolve/` download URL in the command: the `/blob/` link opens a web page. The model used in our test was 576,628,328 bytes.
 
-## C++ Example — Android
+## Check the device before running
 
-### 1. Configure the Android NDK
-
-Set `NDK_PATH` to your Android NDK installation. The example below uses NDK r25c:
+On a Linux board, confirm that it is A311Y3 and has enough free memory:
 
 ```bash
-export NDK_PATH=/your/ndk/path/android-ndk-r25c
-export PATH="$NDK_PATH:$PATH"
+tr '\0' '\n' </proc/device-tree/compatible | grep -i a311y3
+free -h
 ```
 
-### 2. Build the Example
+For Android, check the device with `adb shell cat /proc/device-tree/compatible` and `adb shell cat /proc/meminfo`. This model reported about 1.5 GB needed for initialization on our A311Y3 Linux board. It failed when only 1.28 GB was available and worked with 6.6 GiB available. Use a compatible NPU driver/runtime. Our working board had LLMSDK 1.2.0 and LIBADLA 2.0.2.
 
-From the `amlnn-model-playground` repository root:
+## Run C++ on a Linux board
+
+From the **repository root on the host**, replace the sample IP and copy the source and model to the board:
 
 ```bash
+BOARD_IP=192.0.2.1  # replace with your board IP
+ssh root@"$BOARD_IP" 'mkdir -p /tmp/llm-demo'
+scp examples/LLMs/cpp/main.cpp root@"$BOARD_IP":/tmp/llm-demo/
+scp examples/LLMs/model/Qwen3-0.6B-Q4AM_PB32.adla root@"$BOARD_IP":/tmp/llm-demo/
+ssh root@"$BOARD_IP"
+```
+
+On the **board**, find the LLMSDK header and Linux library if you do not know their locations:
+
+```bash
+find /root /opt /usr/local -name llmsdk.h -o -name libllmsdk.so 2>/dev/null
+```
+
+Set the two paths below to the directories containing those files. The library must be built for this board's Linux environment. Then compile and run:
+
+```bash
+cd /tmp/llm-demo
+LLMSDK_INCLUDE_DIR=/path/to/llmsdk/include
+LLMSDK_LIBRARY_DIR=/path/to/llmsdk/lib64
+
+g++ -std=c++17 -O2 -I"$LLMSDK_INCLUDE_DIR" main.cpp \
+  -L"$LLMSDK_LIBRARY_DIR" -Wl,-rpath,"$LLMSDK_LIBRARY_DIR" \
+  -lllmsdk -pthread -o LLM_demo
+./LLM_demo Qwen3-0.6B-Q4AM_PB32.adla
+```
+
+Type a question and press Enter. Type `exit` to quit. This path compiled and answered `What is 1+1?` with `2` on the tested board.
+
+## Run Python on a Linux board
+
+The supplied wheel requires **Python 3.10 on aarch64**. On the host, copy the script, model, and wheel to the board (use the same `BOARD_IP` as above):
+
+```bash
+BOARD_IP=192.0.2.1  # replace with your board IP
+ssh root@"$BOARD_IP" 'mkdir -p /tmp/llm-demo'
+scp examples/LLMs/py/simple_chat.py root@"$BOARD_IP":/tmp/llm-demo/
+scp examples/LLMs/model/Qwen3-0.6B-Q4AM_PB32.adla root@"$BOARD_IP":/tmp/llm-demo/
+scp ../amlnn-toolkit/amlnn_toolkit_lite/amlllm_edge_toolkit_lite/whl/aarch64/amlllm_edge_toolkit_lite-1.2.0-cp310-cp310-linux_aarch64.whl root@"$BOARD_IP":/tmp/llm-demo/
+ssh root@"$BOARD_IP"
+```
+
+On the board, install `uv` first if needed using the [official installation guide](https://docs.astral.sh/uv/getting-started/installation/). Then create a reusable Python 3.10 environment, install the wheel, and start chat:
+
+```bash
+uv python install 3.10
+uv venv --python 3.10 /root/.venvs/amlllm-310
+uv pip install --python /root/.venvs/amlllm-310/bin/python \
+  /tmp/llm-demo/amlllm_edge_toolkit_lite-1.2.0-cp310-cp310-linux_aarch64.whl
+/root/.venvs/amlllm-310/bin/python /tmp/llm-demo/simple_chat.py \
+  --model /tmp/llm-demo/Qwen3-0.6B-Q4AM_PB32.adla
+```
+
+With Python 3.10.22, the demo answered three questions in one session without `--model-type` and exited normally. The log excerpts below show the results. In the chat prompt, type `new_talk` to reset the session or `exit` to quit. `break` is handled between prompts. Run `/root/.venvs/amlllm-310/bin/python /tmp/llm-demo/simple_chat.py --help` to see sampling options.
+
+## Run C++ on Android
+
+On a **Linux host** with Android NDK r25c, follow the [NDK setup guide](../../docs/Platform_compile_guide.md#21-android-system-install-and-configure-ndk). From the repository root, build and push the files:
+
+```bash
+export ANDROID_NDK_PATH=/path/to/android-ndk-r25c
 cd examples/LLMs/cpp
 ./build-android.sh
+adb devices
+adb push build/android/LLM_demo /data/local/tmp/
+adb push ../model/Qwen3-0.6B-Q4AM_PB32.adla /data/local/tmp/
+adb push ../../../../amlnn-toolkit/amlnn_runtime/llm_runtime/llmsdk/android/lib64/libllmsdk.so /data/local/tmp/
 ```
 
-### 3. Deploy to the Device
-
-Push the generated executable, ADLA model, and tokenizer to `/data/local/tmp`.
-
-Run these commands on the host, replacing each placeholder with the actual local path:
-
-```bash
-adb push <executable_path>/demo_llm_main /data/local/tmp/
-adb push <model_path>/Qwen2.5-0.5B-Instruct_quant_i8_a311d2.adla /data/local/tmp/
-adb push <tokenizer_path>/tokenizer.json /data/local/tmp/
-```
-
-If the LLMSDK shared library is not already available on the device, deploy it as well:
-
-```bash
-adb push <llmsdk_path>/llmsdk.so /data/local/tmp/
-```
-
-Use the library filename supplied by your SDK package.
-
-### 4. Run Inference
-
-Open a device shell and run:
+On the device:
 
 ```bash
 adb shell
 cd /data/local/tmp
-chmod +x demo_llm_main
+chmod +x LLM_demo
 export LD_LIBRARY_PATH="/vendor/lib64:/data/local/tmp${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-
-./demo_llm_main Qwen2.5-0.5B-Instruct_quant_i8_a311d2.adla tokenizer.json
+./LLM_demo Qwen3-0.6B-Q4AM_PB32.adla
 ```
 
-The model filename above is an A311D2 example. Replace it with the model package for your target device.
+The Android library path above assumes an `arm64-v8a` device and the sibling SDK checkout described above. Use a model and library matching your device. The Linux board test above does not verify Android execution.
 
-## Python Example — Arm64 Ubuntu / Debian
+## Output from the A311Y3 board
 
-### Prerequisites
+We asked three questions in one session. The excerpts below keep the final answers and request markers; the model's longer intermediate text and SDK diagnostics are omitted. Both programs exited with status 0.
 
-| Component | Requirement |
+**C++ (`LLM_demo`):**
+
+```text
+LLM@Amlogic>>> What is 1+1?
+[Request #1]
+...
+The sum of 1+1 is **2**.
+
+LLM@Amlogic>>> What is 5 times 6?
+[Request #2]
+...
+**5 × 6 = 30**
+So, the result of 5 multiplied by 6 is **30**.
+
+LLM@Amlogic>>> Name the capital of France.
+[Request #3]
+...
+The capital of France is **Paris**.
+
+LLM@Amlogic>>> exit
+Bye~
+```
+
+**Python (`simple_chat.py`, with no `--model-type` option):** The same three questions were sent in the same order. Piped input is not echoed in the Python log.
+
+```text
+LLM@Amlogic>>> [Request #1]
+...
+The sum of 1+1 is **2**.
+Tokens generated: 283
+
+LLM@Amlogic>>> [Request #2]
+...
+**5 × 6 = 30**
+So, the result of 5 multiplied by 6 is **30**.
+Tokens generated: 317
+
+LLM@Amlogic>>> [Request #3]
+...
+The capital of France is **Paris**.
+Tokens generated: 81
+```
+
+## If something fails
+
+| Symptom | Check |
 | :--- | :--- |
-| Architecture | Linux aarch64 |
-| OS | Ubuntu 22.04 or Debian |
-| Python | 3.10 |
-| NPU driver/runtime | Compatible ADLA software; LIBADLA 1.7.x or later |
-
-> [!CAUTION]
-> According to the release status supplied for this guide, the official system image is awaiting release. Use a board image with the required NPU driver and runtime installed.
-
-### 1. Check the ADLA Installation
-
-Run the following commands on the board through a serial console or terminal:
-
-```bash
-dmesg | grep -i adla
-strings /usr/lib/libadla.so | grep LIBADLA
-```
-
-Check the driver information in the kernel log and the LIBADLA version reported by the shared library. This guide requires LIBADLA 1.7.x or later. If the library is installed elsewhere, adjust the path accordingly.
-
-### 2. Create a Python Environment
-
-Install Miniforge if needed:
-
-```bash
-wget https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-aarch64.sh
-bash Miniforge3-Linux-aarch64.sh
-```
-
-Follow the installer instructions, then reopen your shell if required. Create and activate the environment:
-
-```bash
-conda create -n amlllm_310 python=3.10 -y
-conda activate amlllm_310
-```
-
-### 3. Install the Python Package
-
-From the `amlnn-model-playground` repository root, locate the Python 3.10 / aarch64 wheel in the adjacent SDK checkout:
-
-```bash
-find ../amlnn-toolkit -type f -name 'amlllm-1.0.0-cp310-cp310-linux_aarch64.whl'
-```
-
-Install it using the path returned by the command:
-
-```bash
-python -m pip install <wheel_path>/amlllm-1.0.0-cp310-cp310-linux_aarch64.whl
-```
-
-If your SDK release provides a different package version, use its matching Python 3.10 / aarch64 wheel. See the [Python toolkit documentation](https://github.com/Amlogic-NN/amlnn-toolkit/tree/main/amlnn_toolkit_lite/amlllm_edge_toolkit_lite) for package-specific installation instructions.
-
-### 4. Run the Chat Example
-
-From the `amlnn-model-playground` repository root:
-
-```bash
-cd examples/LLMs/py
-
-python simple_chat.py \
-  --model <model_path> \
-  --tokenizer <tokenizer_path> \
-  [options]
-```
-
-Replace the placeholders with actual paths. Choose the model template that matches your model, as shown below.
-
-### Command-Line Parameters
-
-| Parameter | Description | Default |
-| :--- | :--- | :--- |
-| `--model` | **Required.** Path to the ADLA model file | — |
-| `--tokenizer` | **Required.** Path to tokenizer resources | — |
-| `--model-type` | Chat template: `none`, `qwen`, `deepseek`, `gemma`, `gemma3`, `llama`, `tiny_llama`, `tiny_llama_v0_4`, `phi_1_5`, or `phi_2` | `none` |
-| `--sampling-mode` | Sampling mode: `argmax`, `top_p`, or `top_k` | `argmax` |
-| `--top-k` | Top-K sampling parameter | `3` |
-| `--top-p` | Top-P sampling parameter | `0.9` |
-| `--temperature` | Softmax temperature | `1.0` |
-| `--repeat-penalty` | Repetition penalty factor | `1.1` |
-| `--loglevel` | Logging level: `DEBUG`, `INFO`, `WARNING`, or `ERROR` | `ERROR` |
-
-### Usage Examples
-
-**Qwen with the default sampling configuration:**
-
-```bash
-python simple_chat.py \
-  --model Qwen2.5-0.5B-Instruct_quant_i8_a311d2.adla \
-  --tokenizer tokenizer.json \
-  --model-type qwen
-```
-
-**Top-P sampling:**
-
-```bash
-python simple_chat.py \
-  --model Qwen2.5-0.5B-Instruct_quant_i8_a311d2.adla \
-  --tokenizer tokenizer.json \
-  --model-type qwen \
-  --sampling-mode top_p \
-  --top-p 0.9 \
-  --temperature 0.8
-```
-
-**Top-K sampling:**
-
-```bash
-python simple_chat.py \
-  --model Qwen2.5-0.5B-Instruct_quant_i8_a311d2.adla \
-  --tokenizer tokenizer.json \
-  --model-type qwen \
-  --sampling-mode top_k \
-  --top-k 5
-```
-
-### Interactive Commands
-
-Once the chat interface starts, use the following inputs:
-
-| Input | Action |
-| :--- | :--- |
-| Text followed by Enter | Submit a prompt and receive a streamed response |
-| `new_talk` | Clear conversation history and start a new conversation |
-| `break` | Request interruption of the current response |
-| `exit` | Exit the program |
-| `Ctrl+C` | Send an interrupt signal |
-
-## Example Output
-
-![LLM inference example output](./model/llm-result0.png)
-
+| `Failed to initialize LLM model` | Use the A311Y3 `.adla` file, check its size, free memory, and NPU driver/runtime. A `.gguf` file will fail. |
+| `llmsdk.h` or `libllmsdk.so` not found | Point the build to the matching SDK header and library; use a Linux library for Linux or an Android library for Android. |
+| Python says `No module named amlllmlite` | Run the script with the Python 3.10 environment where the wheel was installed. |
+| Wheel is incompatible | Confirm `aarch64`, Python 3.10, and the `cp310` wheel filename. |

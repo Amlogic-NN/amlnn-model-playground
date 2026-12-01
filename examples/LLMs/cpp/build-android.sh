@@ -54,24 +54,25 @@ if [ -z "${ANDROID_NDK_PATH}" ]; then
     fi
 fi
 
-ROOT_PWD=$(cd "$(dirname $0)" && pwd)
+ROOT_PWD=$(cd "$(dirname "$0")" && pwd)
 BUILD_DIR=${ROOT_PWD}/build/android
+AMLNN_HOME=${AMLNN_HOME:-${ROOT_PWD}/../../../../amlnn-toolkit/amlnn_runtime}
 
 echo "Building for Android..."
 echo "NDK_PATH: ${ANDROID_NDK_PATH}"
 echo "TARGET_ABI: ${TARGET_ABI}"
 echo "BUILD_DIR: ${BUILD_DIR}"
 
-mkdir -p ${BUILD_DIR}
-cd ${BUILD_DIR}
+mkdir -p "${BUILD_DIR}"
+cd "${BUILD_DIR}"
 
 cmake -Wno-dev ../../ \
-    -DAMLNN_HOME=${AMLNN_HOME:-} \
-    -DCMAKE_TOOLCHAIN_FILE=${ANDROID_NDK_PATH}/build/cmake/android.toolchain.cmake \
-    -DANDROID_ABI=${TARGET_ABI} \
+    -DAMLNN_HOME="${AMLNN_HOME}" \
+    -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_PATH}/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="${TARGET_ABI}" \
     -DANDROID_PLATFORM=android-24 \
     -DCMAKE_BUILD_TYPE=Release
 
-make -j$(nproc)
+cmake --build . --parallel
 
 echo "Build complete. Executable in ${BUILD_DIR}/LLM_demo"
