@@ -123,22 +123,64 @@ The command uses the bundled MobileNetV2 model, labels, and cat image. It prepar
 
 Use link list only when you need an inventory of the board's files; that board may contain many preloaded ADLA models. Low-level link infer prints payload sizes rather than class labels. It may upload and load a new local ADLA, but refuses to overwrite a same-name file with a different size. A board response of not match means the ADLA cannot initialize with the current runtime. Direct JPEG input to link infer needs opencv-python-headless; link classify uses only Pillow. link classify currently supports socket transport. For USB requirements, see [amlnn-link](https://pypi.org/project/amlnn-link/).
 
+### amlnn-link command line basics
+
+`tools/amlnn.py link classify` above is this repository's image classification wrapper. To operate nnserver2 directly, use the [amlnn-link CLI](https://pypi.org/project/amlnn-link/) in the same PC virtual environment:
+
+~~~bash
+python -m amlnn_link BOARD_IP 8308 sdk_version
+python -m amlnn_link BOARD_IP 8308 list
+python -m amlnn_link BOARD_IP 8308 load examples/mobilenet/model/mobilenetv2_int8.adla
+~~~
+
+| Subcommand | Purpose |
+| --- | --- |
+| `sdk_version` | Show board NNSDK/ADLA versions and check connectivity. |
+| `list` | List board files and models; a board may have many preloaded models. |
+| `upload MODEL.adla` | Upload a local model file only. |
+| `load MODEL.adla` | Load the model, uploading it first if the board lacks it. |
+| `infer MODEL.adla INPUT.npy` | Run low-level inference on a loaded model. `INPUT.npy` must contain a preprocessed tensor matching the model input; output is not a class label. |
+| `unload MODEL.adla` | Unload a model after use. |
+
+For a prepared `INPUT.npy`, call `load` before `infer`; inferring a model that has not been loaded can fail with a missing-model error. Use `link classify` above for images: it handles preprocessing, model loading, and class labels. In Windows PowerShell, replace the leading `python` with `.\.venv\Scripts\python.exe`. For USB, try `python -m amlnn_link --transport usb list`. See the [amlnn-link release page](https://pypi.org/project/amlnn-link/) for USB requirements and the `--dma` option.
+
 ## 6. Use the project Agent Skill
 
 The repository includes the project-level [amlnn-playground Skill](../.agents/skills/amlnn-playground/SKILL.md). Start a new Codex session in this repository and invoke it as $amlnn-playground. It chooses the board-side, PC-to-board, or LLM path and calls the tested CLI.
 
+**Codex board connection example:** [Open Codex](https://chatgpt.com/codex/), select this repository as a local folder in the desktop app, and start a new chat. Once the PC can reach the board, paste the request below and replace `BOARD_IP` with its actual address. Codex can then use the repository Skill and CLI.
+
 Example requests:
 
 ~~~text
-$amlnn-playground Set up the vision environment on this Debian A311Y3 board,
-classify the bundled cat image, and report Top-1 and the Python executable.
-
 $amlnn-playground Classify dog_224x224.jpg through BOARD_IP:8308 from this PC.
 Check the model path and report the top five classes.
+
+$amlnn-playground Set up the vision environment on this Debian A311Y3 board,
+classify the bundled cat image, and report Top-1 and the Python executable.
 
 $amlnn-playground Find an existing Qwen3 ADLA on this A311Y3 board,
 use a separate Python 3.10 LLM environment, and run one prompt.
 ~~~
+
+### DeepSeek Harness board connection example
+
+On a PC that can reach the board, install Node.js and start [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) from this repository's root:
+
+~~~bash
+npx @deepseek-ai/dsh web
+~~~
+
+Open the local Web UI URL printed by the command (default `http://127.0.0.1:3080`). Configure a model and API key in **Settings → Models**, then use **Choose workspace** to select this repository. Harness discovers `.agents/skills/amlnn-playground/SKILL.md`. In a new session, send:
+
+~~~text
+/amlnn-playground Classify
+examples/mobilenet/input/dog_224x224.jpg from this PC through BOARD_IP:8308.
+Check nnserver2 connectivity, use the repository's tools/amlnn.py link classify,
+and report the top five classes and exact command.
+~~~
+
+Replace `BOARD_IP` with the actual board address. Harness invokes the Skill with `/amlnn-playground`; the Codex example above uses `$amlnn-playground`. See the [Harness user guide](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/index.md) and [Skill documentation](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/skills.md) for setup and discovery details.
 
 For every real run, the Agent should report the machine, model path, command, exit status, and observed result. It should distinguish missing files, runtime model rejection, missing image dependencies, and an unreachable service. Model conversion is a separate workflow.
 
