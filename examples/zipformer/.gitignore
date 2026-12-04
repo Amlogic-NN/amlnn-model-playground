@@ -1,0 +1,15 @@
+# Build outputs
+cpp/build/
+
+# Model files (not distributed with the example)
+model/*.onnx
+model/*.adla
+model/*.tflite
+model/tokens.txt
+
+# Toolkit native conversion output (kept in place, never committed)
+py/*_adla_unify/
+
+# Python
+__pycache__/
+*.pyc
